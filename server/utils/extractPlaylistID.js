@@ -1,13 +1,11 @@
-const extractPlaylistID = (url) => {
+module.exports = function extractPlaylistID(value) {
   try {
-    const parsed = new URL(url);
-
-    const playlistId = parsed.searchParams.get("list");
-
-    return playlistId || null;
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) ||
+        !/^(?:(?:www\.|m\.|music\.)?youtube\.com|youtu\.be)$/.test(url.hostname)) return null;
+    const id = url.searchParams.get("list");
+    return /^[\w-]{10,80}$/.test(id || "") ? id : null;
   } catch {
     return null;
   }
 };
-
-module.exports = extractPlaylistID;

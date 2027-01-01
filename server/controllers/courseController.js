@@ -1,124 +1,16 @@
-const axios = require("axios");
-const extractPlaylistID = require("../utils/extractPlaylistID");
 const Course = require("../models/Course");
-const { classifyTitle } = require("../utils/topicClassifier");
-
-const getYouTubePlaylistInfo = async (playlistId) => {
-  const response = await axios.get(
-    "https://www.googleapis.com/youtube/v3/playlists",
-    {
-      params: {
-        part: "snippet",
-        id: playlistId,
-        key: process.env.YOUTUBE_API_KEY,
-      },
-    }
-  );
-
-  const playlist = response.data.items?.[0];
-
-  if (!playlist) {
-    throw new Error("YouTube playlist not found or inaccessible");
-  }
-
-  return {
-    title: playlist.snippet.title,
-    thumbnail:
-      playlist.snippet.thumbnails?.high?.url ||
-      playlist.snippet.thumbnails?.medium?.url ||
-      playlist.snippet.thumbnails?.default?.url ||
-      "",
-  };
-};
+const { readPlaylist, sendError } = require("../utils/playlist");
 
 exports.importPlaylist = async (req, res) => {
   try {
-    const { playlistUrl } = req.body;
-
-    if (!playlistUrl?.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Playlist URL required",
-      });
-    }
-
-    const playlistId = extractPlaylistID(playlistUrl.trim());
-
-    if (!playlistId) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid YouTube playlist URL",
-      });
-    }
-
-    const playlistInfo = await getYouTubePlaylistInfo(playlistId);
-
-    const allVideos = [];
-    let nextPageToken = "";
-
-    do {
-      const response = await axios.get(
-        "https://www.googleapis.com/youtube/v3/playlistItems",
-        {
-          params: {
-            part: "snippet",
-            maxResults: 50,
-            playlistId,
-            ...(nextPageToken ? { pageToken: nextPageToken } : {}),
-            key: process.env.YOUTUBE_API_KEY,
-          },
-        }
-      );
-
-      const currentVideos = (response.data.items || [])
-        .filter((video) => video.snippet?.resourceId?.videoId)
-        .map((video) => ({
-          title: video.snippet.title,
-          videoId: video.snippet.resourceId.videoId,
-          thumbnail:
-            video.snippet.thumbnails?.high?.url ||
-            video.snippet.thumbnails?.medium?.url ||
-            video.snippet.thumbnails?.default?.url ||
-            "",
-          position: video.snippet.position,
-          ...classifyTitle(video.snippet.title),
-        }));
-
-      allVideos.push(...currentVideos);
-      nextPageToken = response.data.nextPageToken || "";
-    } while (nextPageToken);
-
-    if (allVideos.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "The playlist contains no accessible videos",
-      });
-    }
-
-    const course = await Course.create({
-      user: req.user._id,
-      playlistId,
-      playlistTitle: playlistInfo.title,
-      thumbnail: playlistInfo.thumbnail,
-      totalVideos: allVideos.length,
-      progress: 0,
-      videos: allVideos,
-    });
-
-    return res.status(201).json({
-      success: true,
-      course,
-    });
+    const data = await readPlaylist(req.body?.playlistUrl);
+    const user = req.user._id;
+    const prior = await Course.findOne({ user, playlistId: data.playlistId });
+    if (prior) return res.json({ success: true, course: prior });
+    const course = await Course.create({ ...data, user });
+    return res.status(201).json({ success: true, course });
   } catch (error) {
-    console.error("IMPORT PLAYLIST ERROR:", error.response?.data || error.message);
-
-    return res.status(500).json({
-      success: false,
-      message:
-        error.response?.data?.error?.message ||
-        error.message ||
-        "Failed to import playlist",
-    });
+    return sendError(res, error);
   }
 };
 

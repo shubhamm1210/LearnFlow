@@ -29,7 +29,8 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "16kb" }));
+if (process.env.RENDER) allowedOrigins.add("https://learnflow-study-planner.vercel.app");
 app.use(cookieParser());
 
 app.get("/", (req, res) => {
@@ -37,6 +38,21 @@ app.get("/", (req, res) => {
     success: true,
     message: "LearnFlow API Running",
   });
+});
+
+const { readPlaylist, sendError } = require("./utils/playlist");
+const accountsReady = () => require("mongoose").connection.readyState === 1;
+app.get("/api/status", (req, res) => res.json({ accounts: accountsReady() }));
+app.post("/api/preview", async (req, res) => {
+  try {
+    res.json(await readPlaylist(req.body?.playlistUrl));
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+app.use(["/api/auth", "/api/course", "/api/test"], (req, res, next) => {
+  if (accountsReady()) return next();
+  res.status(503).json({ message: "Account sync is offline. Use the device library for now." });
 });
 
 app.use("/api/auth", authRoutes);

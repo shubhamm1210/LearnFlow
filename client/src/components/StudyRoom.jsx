@@ -1,9 +1,52 @@
+import Brief from "./Brief";
+import { Playback, Review } from "./Tracker";
+import { readTracker, recallCard } from "../services/tracker";
 import { useEffect, useRef, useState } from "react";
 import { promptFor, searchText } from "../services/practice";
 import { getVideoTopics } from "../utils";
 
-function Practice({ video, openNotes }) {
-  const [prompt, reference] = promptFor(video);
+function QuickCheck({ source }) {
+  const card = recallCard(source);
+  const [guess, setGuess] = useState("");
+  const [checked, setChecked] = useState(false);
+  if (!card) return null;
+  return (
+    <details className="quick-check">
+      <summary>Quick quiz · missing word</summary>
+      <p>{card.question}</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setChecked(true);
+        }}
+      >
+        <input
+          aria-label="Missing word"
+          placeholder="Your answer"
+          required
+          value={guess}
+          onChange={(e) => {
+            setGuess(e.target.value);
+            setChecked(false);
+          }}
+        />
+        <button className="inkbtn">Check answer</button>
+      </form>
+      {checked && (
+        <p role="status">
+          {guess.trim().toLowerCase() === card.answer.toLowerCase()
+            ? "Correct."
+            : "The reference uses “" + card.answer + "”."}
+        </p>
+      )}
+    </details>
+  );
+}
+
+function Practice({ video, openNotes, course, brief }) {
+  const [prompt, reference] = promptFor(video)[1]
+    ? promptFor(video)
+    : ["What do you remember about " + video.title + "?", brief?.points.join(" ")];
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState("");
@@ -33,10 +76,7 @@ function Practice({ video, openNotes }) {
     return (
       <div className="exercise">
         <h3>What was the main idea?</h3>
-        <p>
-          Save a note for this lesson first. Then practise from memory and compare your answer with what
-          you wrote.
-        </p>
+        <p>Generate a summary or save a note first. Then compare your answer with what you wrote.</p>
         <button className="inkbtn" onClick={openNotes}>
           Write my note →
         </button>
@@ -44,7 +84,15 @@ function Practice({ video, openNotes }) {
     );
   return (
     <div className="exercise">
+      <QuickCheck source={reference} />
       <h3>{prompt}</h3>
+      <small>
+        {video.note?.trim()
+          ? "Based on your saved note"
+          : promptFor(video)[1]
+            ? "Starter reference"
+            : "Based on summary excerpts"}
+      </small>
       <textarea
         aria-label="Your practice answer"
         value={answer}
@@ -81,6 +129,7 @@ function Practice({ video, openNotes }) {
           ) : (
             <p>{reference}</p>
           )}
+          <Review course={course} video={video._id} />
         </div>
       )}
       <small>
@@ -92,15 +141,27 @@ function Practice({ video, openNotes }) {
 
 export default function StudyRoom({ course, device, onSave, onToggle, saving, notice, requested }) {
   const videos = course.videos;
-  const [selected, setSelected] = useState(
-    () => videos.find((v) => !v.completed)?._id ?? videos[0]?._id,
+  const [selected, setSelected] = useState(() => {
+    const history = readTracker(course._id);
+    const lesson = new URLSearchParams(location.search).get("lesson");
+    const resume = videos
+      .filter((v) => !v.completed && history[v._id]?.seconds)
+      .sort((a, b) => history[b._id].seen - history[a._id].seen)[0];
+    return (
+      videos.find((v) => v._id === lesson)?._id ??
+      resume?._id ??
+      videos.find((v) => !v.completed)?._id ??
+      videos[0]?._id
+    );
+  });
+  const [tab, setTab] = useState(
+    location.hash === "#practice" ? "Practice" : location.hash === "#summary" ? "Summary" : "Notes",
   );
-  const [tab, setTab] = useState(location.hash === "#practice" ? "Practice" : "Notes");
   const [drafts, setDrafts] = useState({});
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const [status, setStatus] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [briefs, setBriefs] = useState({});
   const ref = useRef(null);
   const abort = useRef(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -120,15 +181,14 @@ export default function StudyRoom({ course, device, onSave, onToggle, saving, no
   useEffect(() => {
     if (!requested) return;
     setSelected(requested.id);
-    setPlaying(false);
-    setTab("Notes");
+    setTab(requested.tab || "Notes");
     ref.current?.scrollIntoView({ block: "start" });
   }, [requested]);
   if (!video) return null;
   const position = videos.indexOf(video);
   function select(v) {
     setSelected(v._id);
-    setPlaying(false);
+
     setTab("Notes");
     ref.current.scrollIntoView({ block: "start" });
   }
@@ -160,19 +220,15 @@ export default function StudyRoom({ course, device, onSave, onToggle, saving, no
   return (
     <section className="room" ref={ref}>
       <div className="viewer">
-        {playing ? (
-          <iframe
-            title={video.title}
-            allow="autoplay; encrypted-media; picture-in-picture"
-            allowFullScreen
-            src={"https://www.youtube-nocookie.com/embed/" + video.videoId + "?autoplay=1"}
-          />
-        ) : (
-          <button className="cover" aria-label="Play lesson" onClick={() => setPlaying(true)}>
-            <img src={"https://i.ytimg.com/vi/" + video.videoId + "/hqdefault.jpg"} alt="" />
-            <span>▶</span>
-          </button>
-        )}
+        <Playback
+          onStamp={(stamp) => {
+            setTab("Notes");
+            setDrafts({ ...drafts, [selected]: draft + (draft ? "\n" : "") + "[" + stamp + "] " });
+          }}
+          key={selected}
+          video={video}
+          course={course._id}
+        />
         <div className="tools">
           <small>
             LESSON {position + 1} / {videos.length}
@@ -196,14 +252,21 @@ export default function StudyRoom({ course, device, onSave, onToggle, saving, no
       </div>
       <div className="notebook">
         <div className="switches">
-          {["Notes", "Practice", "AI search"].map((t) => (
+          {["Notes", "Summary", "Practice", "AI search"].map((t) => (
             <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
               {t}
             </button>
           ))}
         </div>
         {notice && <p role="alert">{notice}</p>}
-        {tab === "Notes" ? (
+        {tab === "Summary" ? (
+          <Brief
+            key={selected}
+            video={video}
+            prior={briefs[selected]}
+            onResult={(b) => setBriefs((old) => ({ ...old, [selected]: b }))}
+          />
+        ) : tab === "Notes" ? (
           <div className="exercise">
             <small>{getVideoTopics(video).join(" · ")}</small>
             <h3>What stuck with you?</h3>
@@ -241,7 +304,13 @@ export default function StudyRoom({ course, device, onSave, onToggle, saving, no
               <button onClick={() => setTab("Notes")}>Back to notes</button>
             </div>
           ) : (
-            <Practice key={selected} video={video} openNotes={() => setTab("Notes")} />
+            <Practice
+              course={course._id}
+              brief={briefs[selected]}
+              key={selected}
+              video={video}
+              openNotes={() => setTab("Notes")}
+            />
           )
         ) : (
           <div className="exercise">

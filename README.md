@@ -1,16 +1,28 @@
-# LearnFlow
+# LearnFlow · AI-powered course tracker
 
-[Open the app](https://learnflow-study-planner.vercel.app/) · [Try AI practice](https://learnflow-study-planner.vercel.app/study/starter#practice) · [Sign up](https://learnflow-study-planner.vercel.app/register) · [Log in](https://learnflow-study-planner.vercel.app/login)
+[Open the app](https://learnflow-study-planner.vercel.app/) · [Browse by topic](https://learnflow-study-planner.vercel.app/study/starter#sections) · [Try AI practice](https://learnflow-study-planner.vercel.app/study/starter#practice) · [Sign up](https://learnflow-study-planner.vercel.app/register) · [Log in](https://learnflow-study-planner.vercel.app/login)
 
 I kept losing my place in long YouTube courses. A watch history tells me which videos I opened. I wanted to remember what I understood and which ideas I still needed to revisit.
 
 LearnFlow puts a video player, a notebook and a recall exercise side by side. Import a public playlist into your account to keep notes and completion history across devices. You can also explore the first six chapters of [3Blue1Brown’s Essence of linear algebra](https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab) without an account.
 
+## Follow a playlist by topic
+
+Open the course outline and choose **Group with AI**. MiniLM compares video titles, then groups each lesson under the title that best represents its section. Filter to one section to see its videos and completion count. The original playlist order and multi-topic labels remain available. Similar titles can be misleading, especially when a series repeats a long prefix.
+
+Select **Summary** on a video. The browser ranks short excerpts for relevance and variety. The source label tells you whether the text came from the public YouTube description, your saved note, the starter reference or a transcript you pasted. Only the pasted transcript option reflects the spoken content directly. The app does not download captions or analyse audio. For long inputs it samples up to 96 passages. When there is too little text it asks for a better source.
+
+## Pick up the thread
+
+- The embedded player saves your position in this browser. Bookmark a timestamp or insert it into a lesson note. Use **Save note** to sync a timestamped note in an account course.
+- Practise retrieval with a missing-word quiz or compare a written answer to the reference. After revealing the reference, rate your recall. Difficult lessons return tomorrow. Confident reviews start at three days and double up to thirty.
+- The dashboard shows the next unfinished video and upcoming reviews. Playback positions, bookmarks, review dates and the light or dark theme preference are device-local. AI sections last for the browser session. Summary excerpts last for the current course view.
+
 ## Try the AI in a minute
 
 1. Open [the starter course](https://learnflow-study-planner.vercel.app/study/starter) and choose **AI search**. Ask “How much does a shape stretch or shrink in area?” In my browser test, *The determinant* came first even though the question never used its title.
-2. Select **Practice**. Answer the question in your own words and compare your answer with a reference. The six starter lessons have hand-written prompts. For other lessons, write a note, save it, then try to recall it from memory.
-3. Mark a lesson complete and reload. The first unfinished lesson opens. Download the study log for a text copy of saved notes and links.
+2. Select **Practice**. Answer the question in your own words and compare your answer with a reference. The six starter lessons have hand-written prompts. For other lessons, generate a summary or save a note, then try to recall it from memory.
+3. Mark a lesson complete and reload. The tracker prioritises the most recently played unfinished lesson. Download the study log for a text copy of saved notes and links.
 
 ### What the model does
 
@@ -28,7 +40,7 @@ Account requests use JWT authentication. Note updates check the course owner and
 
 ## Topic intelligence
 
-LearnFlow uses a deterministic, local title classifier. It does not make an AI request for every video. A title can map to multiple topics; titles with no taxonomy match fall back to `General`.
+Initial topic labels come from a deterministic, local title classifier. The optional AI sections use the sentence encoder separately. It does not make an AI request for every video. A title can map to multiple topics; titles with no taxonomy match fall back to `General`.
 
 The taxonomy spans computer science, mathematics and science, competitive exams, business and marketing, medicine and health, languages, design, engineering, and personal development.
 

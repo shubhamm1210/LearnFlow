@@ -1,3 +1,5 @@
+import { Theme } from "../components/Tracker";
+import { Agenda } from "../components/Tracker";
 import { library, addCourse, dayKey } from "../services/library";
 import api from "../api/axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -151,13 +153,14 @@ export default function Dashboard({ device = false }) {
             </>
           )}
         </div>
+        <Theme />
       </nav>
 
       <section className="dashboard-content">
         <div className="page-heading dashboard-heading">
           <div>
             <div className="eyebrow">
-              <span className="eyebrow-dot" /> DASHBOARD
+              <span className="eyebrow-dot" /> COURSE TRACKER
             </div>
             <h1>{device ? "Device library" : "Welcome, " + (user.name?.split(" ")[0] || "learner")}</h1>
             <p className="muted">
@@ -171,6 +174,7 @@ export default function Dashboard({ device = false }) {
           </span>
         </div>
 
+        {!loading && <Agenda courses={courses} device={device} />}
         <div className="stats-grid">
           <article className="stat-card">
             <span className="stat-icon purple">◫</span>

@@ -1,3 +1,5 @@
+import { Theme } from "../components/Tracker";
+import Sections from "../components/Sections";
 import StudyRoom from "../components/StudyRoom";
 import api from "../api/axios";
 import { library, updateLesson, downloadLog } from "../services/library";
@@ -106,6 +108,9 @@ export default function Course({ device = false }) {
     }
   }
   const [requested, setRequested] = useState(null);
+  useEffect(() => {
+    if (!loading && location.hash === "#sections") document.getElementById("sections")?.scrollIntoView();
+  }, [loading]);
   if (loading)
     return (
       <main className="center-page">
@@ -134,6 +139,7 @@ export default function Course({ device = false }) {
         <Link className="back-link" to={device ? "/library" : "/dashboard"}>
           ← My library
         </Link>
+        <Theme />
       </nav>
 
       <section className="course-header course-header-new">
@@ -175,45 +181,14 @@ export default function Course({ device = false }) {
         requested={requested}
       />
       <div className="study-download">
+        <a href="#sections">Browse by topic ↓</a>
         <button className="export-log" onClick={() => downloadLog(course)}>
           Download study log ↓
         </button>
       </div>
-      <section className="topic-performance">
-        <div className="panel-heading">
-          <div>
-            <span className="panel-kicker">PERFORMANCE</span>
-            <h2>Progress by topic</h2>
-          </div>
-          <span className="panel-note">Lessons can cover several topics</span>
-        </div>
-
-        <div className="topic-grid">
-          {topics.map((item) => {
-            const p = item.total ? Math.round((item.completed / item.total) * 100) : 0;
-            return (
-              <button
-                className={`topic-card ${topic === item.name ? "selected" : ""}`}
-                key={item.name}
-                onClick={() => setTopic(topic === item.name ? "all" : item.name)}
-              >
-                <div className="topic-card-top">
-                  <strong>{item.name}</strong>
-                  <span>{p}%</span>
-                </div>
-                <div className="progress-track">
-                  <div className="progress-fill" style={{ width: `${p}%` }} />
-                </div>
-                <small>
-                  {item.completed}/{item.total} completed
-                </small>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
+      <Sections courseId={id} key={id} videos={videos} onOpen={setRequested} />
       <section className="video-list">
+        <h2>Full playlist</h2>
         <div className="course-toolbar extended-toolbar">
           <div className="filter-tabs">
             <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
@@ -234,7 +209,11 @@ export default function Course({ device = false }) {
           </div>
 
           <div className="course-controls">
-            <select value={topic} onChange={(e) => setTopic(e.target.value)}>
+            <select
+              aria-label="Filter by topic"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+            >
               <option value="all">All topics</option>
               {topics.map((item) => (
                 <option value={item.name} key={item.name}>
@@ -242,7 +221,7 @@ export default function Course({ device = false }) {
                 </option>
               ))}
             </select>
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <select aria-label="Sort lessons" value={sort} onChange={(e) => setSort(e.target.value)}>
               <option value="position">Playlist order</option>
               <option value="topic">Topic</option>
               <option value="title">Title A–Z</option>

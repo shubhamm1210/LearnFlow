@@ -1,3 +1,4 @@
+import { Theme } from "../components/Tracker";
 import { Link } from "react-router-dom";
 import { library } from "../services/library";
 
@@ -29,24 +30,25 @@ export default function Home() {
             </Link>
           </>
         )}
+        <Theme />
       </nav>
       <section className="spread">
         <div>
-          <p className="folio">YOUTUBE STUDY PLANNER</p>
+          <p className="folio">AI-POWERED COURSE TRACKER</p>
           <h1>
             Pick up where
             <br />
             you <em>left off.</em>
           </h1>
           <p className="lede">
-            Watch a YouTube course, write notes alongside the video and practise from memory. Search your
-            lessons by meaning with on-device AI.
+            Turn a YouTube playlist into a course you can finish. Group videos by topic, save your place
+            and pull out the key ideas with AI.
           </p>
           <Link className="primary-btn" to={signedIn ? "/dashboard" : "/register"}>
             {signedIn ? "My dashboard" : "Create free account"} <span>→</span>
           </Link>
-          <Link className="try-now" to="/study/starter#practice">
-            Try AI practice ↗
+          <Link className="try-now" to="/study/starter#sections">
+            Explore topics ↗
           </Link>
           <p className="caption">
             Sync notes and progress with an account, or <Link to="/library">continue as a guest</Link>.
@@ -83,8 +85,28 @@ export default function Home() {
           </div>
         </Link>
       </section>
+      <section className="shelf">
+        <div>
+          <p className="folio">INSIDE THE TRACKER</p>
+          <h2>Your next few lessons</h2>
+        </div>
+        <div className="shelf-list">
+          {[...starter.videos.filter((v) => !v.completed), ...starter.videos.filter((v) => v.completed)]
+            .slice(0, 3)
+            .map((v) => (
+              <Link key={v._id} to={"/study/starter?lesson=" + v._id + "#summary"}>
+                <img src={v.thumbnail} alt="" />
+                <span>
+                  <small>{v.completed ? "Completed" : "Chapter " + (v.position + 1)}</small>
+                  {v.title}
+                </span>
+                <b>Summary ↗</b>
+              </Link>
+            ))}
+        </div>
+      </section>
       <footer>
-        <span>LearnFlow · Independent study tools</span>
+        <span>LearnFlow · AI-powered course tracker</span>
         <a href="https://github.com/shubhamm1210/LearnFlow">Source on GitHub ↗</a>
       </footer>
     </main>

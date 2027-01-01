@@ -1,3 +1,4 @@
+import { Theme } from "../components/Tracker";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { registerUser } from "../services/authService";
@@ -82,6 +83,7 @@ export default function Register() {
           <Link to="/library">Continue as guest →</Link>
         </p>
       </section>
+      <Theme />
     </main>
   );
 }

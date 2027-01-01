@@ -42,6 +42,7 @@ app.get("/", (req, res) => {
 
 const { readPlaylist, sendError } = require("./utils/playlist");
 const accountsReady = () => require("mongoose").connection.readyState === 1;
+app.get("/api/video/:id", require("./utils/videoDetails"));
 app.get("/api/status", (req, res) => res.json({ accounts: accountsReady() }));
 app.post("/api/preview", async (req, res) => {
   try {

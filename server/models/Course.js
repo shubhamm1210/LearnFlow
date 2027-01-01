@@ -28,6 +28,7 @@ const videoSchema = new mongoose.Schema({
   },
 
   watchedAt: Date,
+  note: {type: String, maxlength: 3000},
 });
 
 const courseSchema = new mongoose.Schema(

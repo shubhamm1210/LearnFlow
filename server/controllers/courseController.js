@@ -94,3 +94,21 @@ exports.toggleVideoComplete = async (req, res) => {
     });
   }
 };
+
+exports.saveNote = async (req, res) => {
+  const {note} = req.body || {};
+  if (typeof note !== "string" || note.length > 3000) {
+    return res.status(400).json({message:"Use up to 3,000 characters."});
+  }
+  const {courseId,videoId} = req.params;
+  try {
+    const result = await Course.updateOne(
+      {_id:courseId, user:req.user._id, "videos._id":videoId},
+      {$set:{"videos.$.note":note}}, {runValidators:true}
+    );
+    if (!result.matchedCount) return res.status(404).json({message:"Lesson unavailable."});
+    res.json({note});
+  } catch (err) {
+    res.status(err.name === "CastError" ? 400 : 500).json({message:"Could not save note."});
+  }
+};

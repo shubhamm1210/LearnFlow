@@ -7,7 +7,7 @@ const protect = require("../middleware/authMiddleware");
 const {
   importPlaylist,
   getMyCourses,
-  getSingleCourse,toggleVideoComplete
+  getSingleCourse, toggleVideoComplete, saveNote
 } = require("../controllers/courseController");
 
 router.post("/import", protect, importPlaylist);
@@ -21,4 +21,5 @@ router.put(
   toggleVideoComplete
 );
 
+router.patch("/:courseId/video/:videoId/note", protect, saveNote);
 module.exports = router;

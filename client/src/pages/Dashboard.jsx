@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import {library, addCourse, dayKey} from "../services/library";
+import api from "../api/axios";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getMyCourses, importPlaylist } from "../services/courseService";
 import { getVideoTopics } from "../utils";
@@ -22,8 +24,8 @@ function getLast7Days(videos) {
     const day = new Date(today);
     day.setHours(0, 0, 0, 0);
     day.setDate(today.getDate() - (6 - offset));
-    const key = day.toISOString().slice(0, 10);
-    const count = videos.filter((video) => video.completed && video.watchedAt?.slice?.(0, 10) === key).length;
+    const key = dayKey(day);
+    const count = videos.filter((video) => video.completed && video.watchedAt && dayKey(video.watchedAt) === key).length;
     return { key, label: day.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2), count };
   });
 }
@@ -32,12 +34,12 @@ function buildInsight(stats, activity) {
   if (!stats.courses) return "Import your first playlist and LearnFlow will start building your learning picture.";
   if (!stats.completedCount) return `You have ${stats.total} lessons waiting across ${stats.courses} course${stats.courses > 1 ? "s" : ""}. Start with one lesson today.`;
   const activeDays = activity.filter((day) => day.count > 0).length;
-  if (stats.average >= 80) return `Excellent momentum — you're at ${stats.average}% average progress. Keep the streak going and finish the closest course next.`;
-  if (activeDays >= 4) return `You're learning consistently across ${activeDays} of the last 7 days. A little more consistency can push your ${stats.average}% average even higher.`;
+  if (stats.completedCount === stats.total) return "All lessons complete. Revisit a topic to review what you learned.";
+  if (activeDays) return `You finished ${activity.reduce((n, d) => n + d.count, 0)} lessons across ${activeDays} of the last 7 days. ${stats.total - stats.completedCount} lessons left in your library.`;
   return `You've completed ${stats.completedCount} of ${stats.total} lessons. Pick one unfinished lesson today to keep your progress moving.`;
 }
 
-export default function Dashboard() {
+export default function Dashboard({device = false}) {
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
   const [playlistUrl, setPlaylistUrl] = useState("");
@@ -67,20 +69,20 @@ export default function Dashboard() {
     });
   }, [stats.videos]);
 
-  const loadCourses = async () => {
+  const loadCourses = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      const data = await getMyCourses();
+      const data = device ? library() : await getMyCourses();
       setCourses(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load courses.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [device]);
 
-  useEffect(() => { loadCourses(); }, []);
+  useEffect(() => { loadCourses(); }, [loadCourses]);
 
   const handleImport = async (e) => {
     e.preventDefault();
@@ -88,11 +90,16 @@ export default function Dashboard() {
     try {
       setImporting(true);
       setError("");
+      if (device) {
+        const {data} = await api.post("/preview", {playlistUrl:playlistUrl.trim()}, {timeout:90000});
+        navigate("/study/" + addCourse(data));
+        return;
+      }
       await importPlaylist(playlistUrl.trim());
       setPlaylistUrl("");
       await loadCourses();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to import playlist.");
+      setError(err.response?.data?.message || (device ? err.message : "Failed to import playlist."));
     } finally {
       setImporting(false);
     }
@@ -109,9 +116,9 @@ export default function Dashboard() {
       <nav className="topbar app-nav">
         <Link className="brand" to="/">Learn<span>Flow</span></Link>
         <div className="nav-actions">
-          <span className="welcome">Hi, {user.name?.split(" ")[0] || "Learner"}</span>
+          {device ? <span>Device library</span> : <><span className="welcome">Hi, {user.name?.split(" ")[0] || "Learner"}</span>
           <Link className="avatar-link" to="/profile">{(user.name || "L").charAt(0).toUpperCase()}</Link>
-          <button className="ghost-btn" onClick={logout}>Log out</button>
+          <button className="ghost-btn" onClick={logout}>Log out</button></>}
         </div>
       </nav>
 
@@ -119,8 +126,8 @@ export default function Dashboard() {
         <div className="page-heading dashboard-heading">
           <div>
             <div className="eyebrow"><span className="eyebrow-dot" /> DASHBOARD</div>
-            <h1>Keep the momentum.</h1>
-            <p className="muted">One lesson at a time. Your progress lives here.</p>
+            <h1>My learning</h1>
+            <p className="muted">{device ? "Saved in this browser only. Clearing site data removes your progress and notes." : "Progress saved to your account."}</p>
           </div>
           <span className="course-count">{stats.courses} course{stats.courses !== 1 ? "s" : ""}</span>
         </div>
@@ -132,9 +139,9 @@ export default function Dashboard() {
           <article className="stat-card"><span className="stat-icon orange">◷</span><div><strong>{stats.total}</strong><small>Total lessons</small></div></article>
         </div>
 
-        <form onSubmit={handleImport} className="import-card import-card-new">
-          <div className="import-copy"><div className="import-icon">＋</div><div><h2>Import a YouTube playlist</h2><p className="muted">Paste a public playlist URL. We'll turn it into a trackable course.</p></div></div>
-          <div className="import-row"><input value={playlistUrl} onChange={(e) => setPlaylistUrl(e.target.value)} placeholder="https://youtube.com/playlist?list=..." /><button className="primary-btn" disabled={importing}>{importing ? "Importing…" : "Import Playlist"}</button></div>
+        <form id="import" onSubmit={handleImport} className="import-card import-card-new">
+          <div className="import-copy"><div className="import-icon">＋</div><div><h2>Import a YouTube playlist</h2><p className="muted">Paste a public playlist with up to 500 lessons.</p></div></div>
+          <div className="import-row"><input aria-label="YouTube playlist URL" autoFocus={device && location.hash === "#import"} value={playlistUrl} onChange={(e) => setPlaylistUrl(e.target.value)} placeholder="https://youtube.com/playlist?list=..." /><button className="primary-btn" disabled={importing}>{importing ? "Importing… allow a minute" : "Import Playlist"}</button></div>
         </form>
 
         {error && <div className="error-box">{error}</div>}
@@ -144,11 +151,11 @@ export default function Dashboard() {
             <article className="panel activity-panel">
               <div className="panel-heading"><div><span className="panel-kicker">ACTIVITY</span><h2>Last 7 days</h2></div><span className="panel-note">completed lessons</span></div>
               <div className="activity-chart">
-                {activity.map((day) => <div className="bar-column" key={day.key}><span>{day.count || ""}</span><div className="bar-track"><i style={{ height: `${Math.max(6, (day.count / maxActivity) * 100)}%` }} /></div><small>{day.label}</small></div>)}
+                {activity.map((day) => <div className="bar-column" key={day.key}><span>{day.count || ""}</span><div className="bar-track"><i style={{ height: `${(day.count / maxActivity) * 100}%` }} /></div><small>{day.label}</small></div>)}
               </div>
             </article>
             <article className="panel insight-panel">
-              <div className="panel-heading"><div><span className="panel-kicker">SMART INSIGHT</span><h2>Learning summary</h2></div><span className="spark">✦</span></div>
+              <div className="panel-heading"><div><span className="panel-kicker">OVERVIEW</span><h2>This week</h2></div><span className="spark">✦</span></div>
               <p className="insight-copy">{insight}</p>
               <div className="insight-footer"><span>Based on your completion activity</span><strong>{stats.average}% avg.</strong></div>
             </article>
@@ -174,7 +181,7 @@ export default function Dashboard() {
         ) : (
           <div className="course-grid">
             {courses.map((course) => (
-              <article className="course-card" key={course._id} onClick={() => navigate(`/course/${course._id}`)}>
+              <Link className="course-card" key={course._id} to={(device ? "/study/" : "/course/") + course._id}>
                 <div className="course-thumb-wrap"><img src={course.thumbnail} alt="" /><span>{course.totalVideos || course.videos?.length || 0} lessons</span></div>
                 <div className="course-card-body">
                   <h2>{course.playlistTitle || "Untitled Course"}</h2>
@@ -182,7 +189,7 @@ export default function Dashboard() {
                   <div className="progress-track"><div className="progress-fill" style={{ width: `${percent(course.progress)}%` }} /></div>
                   <div className="course-card-footer"><span>{course.videos?.filter((v) => v.completed).length || 0} completed</span><b>Open course →</b></div>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
         )}

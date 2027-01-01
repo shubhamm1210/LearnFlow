@@ -1,14 +1,24 @@
-# LearnFlow — YouTube Learning Tracker
+# LearnFlow
 
-LearnFlow turns public YouTube playlists into structured, trackable learning courses. It imports playlist and video metadata, classifies video titles into one or more topics, and tracks course progress.
+[Open LearnFlow](https://learnflow-study-planner.vercel.app/) · [Try the starter course](https://learnflow-study-planner.vercel.app/study/starter) · [Import a playlist](https://learnflow-study-planner.vercel.app/library#import)
 
-## How it works
+I wanted a way to come back to a long YouTube course after a few days away and answer two questions. Which lesson was I on? What did I want to remember from the last one?
 
-1. A user imports a public YouTube playlist.
-2. The backend fetches playlist and video metadata using YouTube Data API v3.
-3. Each video title is classified locally into one or more topics.
-4. The playlist is saved as a structured course.
-5. Completing a video updates saved progress without re-running classification.
+LearnFlow turns a public playlist into a checklist with notes, topic filters and a link to the first unfinished lesson. The starter course covers the first six chapters of [3Blue1Brown’s Essence of linear algebra](https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab). Videos open on YouTube.
+
+## Try it in a minute
+
+1. Open the starter course, expand **Add a note** under Vectors and write a reminder.
+2. Mark that lesson complete. The next link moves to linear combinations. Reload the page to check that your note and progress survived.
+3. Select **Download study log** for a text copy of your notes, lesson links and completion history.
+
+## What happens on import
+
+The React client sends the playlist URL to an Express API on Render. The API validates the link, reads up to 500 playlist items from YouTube Data API v3 and tags each visible lesson by title. It caches up to 32 public playlists in memory for ten minutes. The first import after inactivity can take a minute.
+
+The default library saves progress and notes in browser storage. Clearing site data removes them. A second import of the same playlist opens the existing course and preserves the work. The weekly chart counts lessons marked complete by local calendar day. Watching a video does not automatically mark it complete.
+
+The optional account routes use JWT and MongoDB. [Account availability](https://learnflow-47o0.onrender.com/api/status) is reported separately so a database outage does not stop playlist imports. Device notes do not sync to an account.
 
 ## Topic intelligence
 
@@ -17,16 +27,6 @@ LearnFlow uses a deterministic, local title classifier. It does not make an AI r
 The taxonomy spans computer science, mathematics and science, competitive exams, business and marketing, medicine and health, languages, design, engineering, and personal development.
 
 The classifier is rule-based. Its accuracy has not yet been evaluated against a manually labelled benchmark dataset, so this README does not claim an accuracy percentage.
-
-## Features
-
-- Import public YouTube playlists using YouTube Data API v3
-- Multi-topic video-title classification
-- Topic-level learning progress
-- General fallback for ambiguous titles
-- JWT-based authentication
-- React + Node.js + Express + MongoDB architecture
-- Separate frontend and backend deployment configuration
 
 ## Tech stack
 
@@ -59,7 +59,7 @@ LearnFlow/
 
 - Node.js LTS
 - npm
-- MongoDB (local instance or Atlas)
+- MongoDB for account routes only (local instance or Atlas)
 - YouTube Data API v3 key
 
 ### Backend
@@ -67,7 +67,7 @@ LearnFlow/
 ```bash
 git clone https://github.com/shubhamm1210/LearnFlow.git
 cd LearnFlow/server
-npm install
+npm ci
 ```
 
 Copy `.env.example` to `.env` and configure `MONGO_URI`, `JWT_SECRET`, `YOUTUBE_API_KEY`, `PORT`, and `CLIENT_URL`. Keep real credentials out of Git.
@@ -84,7 +84,7 @@ In a second terminal:
 
 ```bash
 cd LearnFlow/client
-npm install
+npm ci
 npm run dev
 ```
 
@@ -92,11 +92,13 @@ Set `VITE_API_URL` when the backend is running at a non-default address. The loc
 
 ## Tests
 
-The topic classifier tests use Node's built-in test runner and do not require MongoDB or YouTube API credentials:
+From the repository root, run the API and device-library checks without live credentials.
 
 ```bash
-cd server
-npm test
+npm test --prefix server
+node --test client/tests/library.test.js
+npm run lint --prefix client
+npm run build --prefix client
 ```
 
 To measure accuracy on your own hand-labelled sample (recommended: 50–100 titles from varied playlists), prepare a JSON file with this structure:

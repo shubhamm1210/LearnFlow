@@ -52,3 +52,7 @@ jobs:
       - name: Build frontend
         working-directory: client
         run: npm run build
+
+      - name: Check device library and client lint
+        working-directory: client
+        run: node --test tests/library.test.js && npm run lint

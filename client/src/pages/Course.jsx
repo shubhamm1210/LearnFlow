@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import {library, updateLesson, downloadLog} from "../services/library";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getCourse, toggleVideoComplete } from "../services/courseService";
 import { getVideoTopics } from "../utils";
 
 const percent = (value) => Math.max(0, Math.min(100, Number(value) || 0));
 
-export default function Course() {
+export default function Course({device = false}) {
+  const [saving,setSaving] = useState(false);
+  const [notice,setNotice] = useState("");
   const { id } = useParams();
   const [course, setCourse] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,20 +18,20 @@ export default function Course() {
   const [sort, setSort] = useState("position");
   const [search, setSearch] = useState("");
 
-  const loadCourse = async () => {
-    try { setLoading(true); setError(""); setCourse(await getCourse(id)); }
+  const loadCourse = useCallback(async () => {
+    try { setLoading(true); setError(""); setCourse(device ? library().find(c=>c._id === id) : await getCourse(id)); }
     catch (err) { setError(err.response?.data?.message || "Failed to load course."); }
     finally { setLoading(false); }
-  };
+  }, [device, id]);
 
-  useEffect(() => { loadCourse(); }, [id]);
+  useEffect(() => { loadCourse(); }, [loadCourse]);
 
   const handleToggle = async (videoId) => {
-    try { setCourse(await toggleVideoComplete(id, videoId)); }
-    catch (err) { setError(err.response?.data?.message || "Failed to update lesson."); }
+    try { setSaving(true); setNotice(""); setCourse(device ? updateLesson(id, videoId) : await toggleVideoComplete(id, videoId)); }
+    catch (err) { setNotice(err.response?.data?.message || err.message); } finally { setSaving(false); }
   };
 
-  const videos = Array.isArray(course?.videos) ? course.videos : [];
+  const videos = useMemo(() => course?.videos ?? [], [course]);
   const completed = videos.filter((video) => video.completed).length;
 
   const topics = useMemo(() => {
@@ -61,21 +64,22 @@ export default function Course() {
     });
   }, [videos, filter, topic, sort, search]);
 
+  const next = videos.find(v=>!v.completed);
   if (loading) return <main className="center-page"><div className="loader" /><p>Loading course…</p></main>;
-  if (error || !course) return <main className="center-page"><div className="empty-icon">!</div><h1>Unable to load course</h1><p className="error-text">{error || "Course not found."}</p><Link className="primary-btn" to="/dashboard">Back to Dashboard</Link></main>;
+  if (error || !course) return <main className="center-page"><div className="empty-icon">!</div><h1>Unable to load course</h1><p className="error-text">{error || "Course not found."}</p><Link className="primary-btn" to={device ? "/library" : "/dashboard"}>Back to Dashboard</Link></main>;
 
   return (
     <main className="app-shell course-page">
       <nav className="topbar app-nav">
         <Link className="brand" to="/">Learn<span>Flow</span></Link>
-        <Link className="back-link" to="/dashboard">← Dashboard</Link>
+        <Link className="back-link" to={device ? "/library" : "/dashboard"}>← My library</Link>
       </nav>
 
       <section className="course-header course-header-new">
         <div className="course-header-copy">
           <span className="eyebrow"><span className="eyebrow-dot" /> COURSE</span>
           <h1>{course.playlistTitle || "Untitled Course"}</h1>
-          <p>{videos.length} lessons · {completed} completed · {topics.length} detected topics</p>
+          <p>{videos.length} lessons · {completed} completed · {topics.length} {topics.length === 1 ? 'topic' : 'topics'}</p>
         </div>
         <div className="progress-panel-new">
           <div className="ring" style={{ "--progress": `${percent(course.progress)}%` }}>
@@ -89,10 +93,16 @@ export default function Course() {
         </div>
       </section>
 
+      {notice && <p role="alert" className="error-box">{notice}</p>}
+      <section className="study-next">
+        <div><strong>{next ? "Up next · " + next.title : "Every lesson complete"}</strong>
+          {device && <p>Notes and progress stay in this browser. <button className="export-log" onClick={()=>downloadLog(course)}>Download study log ↓</button></p>}</div>
+        {next && <a target="_blank" rel="noreferrer" href={"https://www.youtube.com/watch?v="+next.videoId}>Watch on YouTube ↗</a>}
+      </section>
       <section className="topic-performance">
         <div className="panel-heading">
-          <div><span className="panel-kicker">PERFORMANCE</span><h2>Topic-wise performance</h2></div>
-          <span className="panel-note">multi-topic lessons counted in each relevant topic</span>
+          <div><span className="panel-kicker">PERFORMANCE</span><h2>Progress by topic</h2></div>
+          <span className="panel-note">Lessons can cover several topics</span>
         </div>
 
         <div className="topic-grid">
@@ -143,7 +153,7 @@ export default function Course() {
 
         {filteredVideos.map((video, index) => (
           <article className={`video-row video-row-new ${video.completed ? "completed" : ""}`} key={video._id}>
-            <div className="video-number">{String(index + 1).padStart(2, "0")}</div>
+            <div className="video-number">{String((video.position ?? index) + 1).padStart(2, "0")}</div>
             <img src={video.thumbnail} alt="" />
             <div className="video-info">
               <div className="video-title-line">
@@ -156,8 +166,16 @@ export default function Course() {
                 </div>
                 <a href={`https://www.youtube.com/watch?v=${video.videoId}`} target="_blank" rel="noreferrer">Watch on YouTube ↗</a>
               </div>
+              {device && <details><summary>{video.note ? "Study note" : "Add a note"}</summary>
+                <textarea aria-label={"Note for " + video.title} rows="3" maxLength="3000" defaultValue={video.note}
+                  placeholder="What would you like to remember?" onChange={e=>{
+                    try { setCourse(updateLesson(id,video._id,{note:e.target.value})); setNotice(""); }
+                    catch (err) { setNotice(err.message); }
+                  }}/>
+                <small>{notice ? "Check your changes before leaving" : "Saved automatically on this device"}</small>
+              </details>}
             </div>
-            <button className={video.completed ? "complete-btn done" : "complete-btn"} onClick={() => handleToggle(video._id)}>
+            <button disabled={saving} className={video.completed ? "complete-btn done" : "complete-btn"} onClick={() => handleToggle(video._id)}>
               {video.completed ? "✓ Done" : "Mark complete"}
             </button>
           </article>

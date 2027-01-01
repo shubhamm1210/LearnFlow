@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const configuredBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const configuredBase = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://learnflow-47o0.onrender.com" : "http://localhost:5000");
 const baseURL = configuredBase.replace(/\/+$/, "").endsWith("/api")
   ? configuredBase.replace(/\/+$/, "")
   : `${configuredBase.replace(/\/+$/, "")}/api`;
@@ -14,7 +14,7 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
-  if (token) {
+  if (token && config.url !== "/preview") {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;

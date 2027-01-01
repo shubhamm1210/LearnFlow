@@ -1,24 +1,30 @@
 # LearnFlow
 
-[Open LearnFlow](https://learnflow-study-planner.vercel.app/) · [Try the starter course](https://learnflow-study-planner.vercel.app/study/starter) · [Import a playlist](https://learnflow-study-planner.vercel.app/library#import)
+[Open the app](https://learnflow-study-planner.vercel.app/) · [Try AI practice](https://learnflow-study-planner.vercel.app/study/starter#practice) · [Sign up](https://learnflow-study-planner.vercel.app/register) · [Log in](https://learnflow-study-planner.vercel.app/login)
 
-I wanted a way to come back to a long YouTube course after a few days away and answer two questions. Which lesson was I on? What did I want to remember from the last one?
+I kept losing my place in long YouTube courses. A watch history tells me which videos I opened. I wanted to remember what I understood and which ideas I still needed to revisit.
 
-LearnFlow turns a public playlist into a checklist with notes, topic filters and a link to the first unfinished lesson. The starter course covers the first six chapters of [3Blue1Brown’s Essence of linear algebra](https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab). Videos open on YouTube.
+LearnFlow puts a video player, a notebook and a recall exercise side by side. Import a public playlist into your account to keep notes and completion history across devices. You can also explore the first six chapters of [3Blue1Brown’s Essence of linear algebra](https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab) without an account.
 
-## Try it in a minute
+## Try the AI in a minute
 
-1. Open the starter course, expand **Add a note** under Vectors and write a reminder.
-2. Mark that lesson complete. The next link moves to linear combinations. Reload the page to check that your note and progress survived.
-3. Select **Download study log** for a text copy of your notes, lesson links and completion history.
+1. Open [the starter course](https://learnflow-study-planner.vercel.app/study/starter) and choose **AI search**. Ask “How much does a shape stretch or shrink in area?” In my browser test, *The determinant* came first even though the question never used its title.
+2. Select **Practice**. Answer the question in your own words and compare your answer with a reference. The six starter lessons have hand-written prompts. For other lessons, write a note, save it, then try to recall it from memory.
+3. Mark a lesson complete and reload. The first unfinished lesson opens. Download the study log for a text copy of saved notes and links.
+
+### What the model does
+
+The browser runs a [quantized MiniLM sentence encoder](https://huggingface.co/Xenova/all-MiniLM-L6-v2) with ONNX Runtime Web. The first AI action loads about 35 MB of model, tokenizer and runtime assets. The build script verifies the model files against pinned SHA-256 digests.
+
+Search ranks lesson titles and note excerpts by cosine similarity. Practice splits a reference into passages and finds the closest one to the learner’s answer. The same words can carry opposite meanings, so the app shows the reference for review instead of awarding a correctness score. It does not transcribe videos or generate explanations. The model runs locally without a hosted inference key.
 
 ## What happens on import
 
 The React client sends the playlist URL to an Express API on Render. The API validates the link, reads up to 500 playlist items from YouTube Data API v3 and tags each visible lesson by title. It caches up to 32 public playlists in memory for ten minutes. The first import after inactivity can take a minute.
 
-The default library saves progress and notes in browser storage. Clearing site data removes them. A second import of the same playlist opens the existing course and preserves the work. The weekly chart counts lessons marked complete by local calendar day. Watching a video does not automatically mark it complete.
+Account notes and completion history live in MongoDB. The guest library saves them in browser storage. Clearing site data removes them. A second import of the same playlist opens the existing course and preserves the work. The weekly chart counts lessons marked complete by local calendar day. Watching a video does not automatically mark it complete.
 
-The optional account routes use JWT and MongoDB. [Account availability](https://learnflow-47o0.onrender.com/api/status) is reported separately so a database outage does not stop playlist imports. Device notes do not sync to an account.
+Account requests use JWT authentication. Note updates check the course owner and lesson ID together. [Account availability](https://learnflow-47o0.onrender.com/api/status) is reported separately so a database outage does not stop playlist imports. Device notes do not sync to an account.
 
 ## Topic intelligence
 
@@ -36,6 +42,7 @@ The classifier is rule-based. Its accuracy has not yet been evaluated against a 
 | Backend | Node.js, Express |
 | Database | MongoDB, Mongoose |
 | Authentication | JWT |
+| Semantic search | MiniLM, ONNX Runtime Web, Hugging Face Tokenizers |
 | External API | YouTube Data API v3 |
 
 ## Repository structure
@@ -96,9 +103,9 @@ From the repository root, run the API and device-library checks without live cre
 
 ```bash
 npm test --prefix server
-node --test client/tests/library.test.js
-npm run lint --prefix client
 npm run build --prefix client
+node --test client/tests/library.test.js client/tests/semantic.test.js
+npm run lint --prefix client
 ```
 
 To measure accuracy on your own hand-labelled sample (recommended: 50–100 titles from varied playlists), prepare a JSON file with this structure:

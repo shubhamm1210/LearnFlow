@@ -53,6 +53,6 @@ jobs:
         working-directory: client
         run: npm run build
 
-      - name: Check device library and client lint
+      - name: Check device library, MiniLM ranking and client lint
         working-directory: client
-        run: node --test tests/library.test.js && npm run lint
+        run: node --test tests/library.test.js tests/semantic.test.js && npm run lint
